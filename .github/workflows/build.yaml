@@ -1,0 +1,33 @@
+name: build
+
+on:
+  push:
+    branches: [main, dev]
+
+env:
+  REGISTRY: localhost:5001
+  IMAGE: student-backend
+
+jobs:
+  build:
+    runs-on: [self-hosted, platform-orchestrator]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: |
+          TAG=$(git log -1 --format='%H')
+          docker build -t $REGISTRY/$IMAGE:$TAG .
+          docker push $REGISTRY/$IMAGE:$TAG
+          echo "IMAGE_TAG=$TAG" >> $GITHUB_ENV
+
+      - name: Trigger deploy
+        run: |
+          gh workflow run deploy.yaml \
+            -R pr3s3nt/idp-platform \
+            -f app=student-backend \
+            -f repo=${{ github.repository }} \
+            -f sha=${{ env.IMAGE_TAG }} \
+            -f env=staging
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
